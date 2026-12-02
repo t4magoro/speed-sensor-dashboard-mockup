@@ -1,0 +1,60 @@
+# Local development. `docker compose up` → dashboard on :5173 (Vite), API on :8000, simulator feeding live passes.
+# Dev and tests use SQLite (backend/database/database.sqlite); production uses the cPanel MySQL.
+# vendor/ and node_modules/ live in named volumes, not in the shared folder: on Docker Desktop for Windows/macOS every
+# file read across that share is slow, and Laravel reads hundreds per request (20 s per request instead of a fraction).
+x-php: &php
+  build: docker/php
+  working_dir: /app/backend
+  volumes: [".:/app", "vendor:/app/backend/vendor"]
+
+services:
+  php:
+    <<: *php
+    command: php artisan serve --host=0.0.0.0 --port=8000
+    ports: ["8000:8000"]
+    environment:
+      PHP_CLI_SERVER_WORKERS: 4 # the dashboard polls; one worker makes everything queue
+
+  sim:
+    <<: *php
+    command: php artisan sim:run
+    depends_on: [php]
+
+  node:
+    image: node:24-slim
+    working_dir: /app
+    command: sh -c "npm install && npm run dev -- --host 0.0.0.0"
+    ports: ["5173:5173"]
+    volumes: [".:/app", "node_modules:/app/node_modules"]
+    environment:
+      API_PROXY: http://php:8000 # vite forwards /api here
+
+  # Browser tests: `docker compose run --rm e2e`. Their own API with its own database and no simulator, so the demo
+  # data above is untouched and the seed's hourly counts stay what the tests expect. Each test resets that data.
+  e2e-api:
+    <<: *php
+    profiles: [e2e]
+    # --no-reload: without it serve hides DB_DATABASE from its workers and they open the dev database.sqlite
+    command: sh -c "touch database/e2e.sqlite && php artisan migrate --force && php artisan db:seed --force && php artisan serve --no-reload --host=0.0.0.0 --port=8000"
+    environment:
+      DB_DATABASE: /app/backend/database/e2e.sqlite
+      PHP_CLI_SERVER_WORKERS: 4
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://localhost:8000/api/health') ? 0 : 1);"]
+      interval: 3s
+      retries: 60
+
+  e2e:
+    image: mcr.microsoft.com/playwright:v1.65.2-noble # same version as @playwright/test in package.json
+    profiles: [e2e]
+    working_dir: /app
+    command: sh -c "npm run build && npx playwright test" # Laravel serves the build, as on cPanel
+    volumes: [".:/app", "node_modules:/app/node_modules"]
+    environment:
+      BASE_URL: http://e2e-api:8000
+    depends_on:
+      e2e-api: { condition: service_healthy }
+
+volumes:
+  vendor:
+  node_modules:

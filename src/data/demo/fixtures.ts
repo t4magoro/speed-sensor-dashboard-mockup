@@ -6,7 +6,6 @@ import type { CaseStatus, WorkspaceSnapshot, Detection, Direction, Evidence, Poi
 
 const demoDay = '2026-12-02'
 export const millisecondsPerDay = 86_400_000
-export const demoCaseRevision = 2
 export const seedAccounts: readonly User[] = [
   { id: 'u1', name: 'Rani Pratama', email: 'admin@demo.local', role: 'Admin', active: true },
   { id: 'u2', name: 'Dimas Saputra', email: 'hse@demo.local', role: 'HSE', active: true },
@@ -91,9 +90,9 @@ function caseSeeds(): CaseSpec[] {
 export function makeDemoData(): WorkspaceSnapshot {
   const now = dateAt(0, 872)
   const siteSpecs = [
-    ['P01', 'Gerbang Utama', 'Lanjutan', 4, true],
+    ['P01', 'Gerbang Utama', 'Advanced', 4, true],
     ['P02', 'Gudang', 'Standar', 0, true],
-    ['P03', 'Pengolahan', 'Lanjutan', 2, true],
+    ['P03', 'Pengolahan', 'Advanced', 2, true],
     ['P04', 'Bengkel', 'Standar', 0, false],
   ] as const
   const points: Point[] = siteSpecs.map(([id, name, pack, lanes, online]) => ({
@@ -169,26 +168,5 @@ export function makeDemoData(): WorkspaceSnapshot {
       { time: dateAt(1, 520), actor: 'Rani Pratama', action: 'Aturan titik', target: 'P02 Gudang', note: 'Toleransi berubah dari 4 ke 5 km/j.' },
       { time: dateAt(2, 775), actor: 'Rani Pratama', action: 'Akses pengguna', target: 'Sari Lestari', note: 'Akun Viewer diaktifkan' },
     ],
-  }
-}
-
-export function extendDemoCases(data: WorkspaceSnapshot) {
-  const seed = makeDemoData()
-  const liveCases = new Map(data.cases.map(entry => [entry.id, entry]))
-  const liveRecordIds = new Set(data.records.map(record => record.id))
-  const seededRecords = new Map(seed.records.map(record => [record.id, record]))
-  for (const entry of seed.cases) {
-    const live = liveCases.get(entry.id)
-    if (live) {
-      if (live.recordId === entry.recordId && !live.photo && entry.photo) {
-        live.photo = entry.photo
-        live.photoPlate = entry.photoPlate
-      }
-      continue
-    }
-    const record = seededRecords.get(entry.recordId)
-    if (!record) continue
-    if (!liveRecordIds.has(record.id)) data.records.push(record)
-    data.cases.push(entry)
   }
 }

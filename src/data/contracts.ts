@@ -38,7 +38,7 @@ export interface Repository {
   subscribe(listener: () => void): () => void
   accounts(): SignInAccount[]
   login(email: string, password: string): Promise<User>
-  logout(): void
+  logout(): Promise<void>
   snapshot(): Promise<WorkspaceSnapshot>
   mutate(command: RepositoryCommand): Promise<MutationResult>
 }

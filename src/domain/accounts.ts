@@ -26,21 +26,6 @@ export const roleDetailsSchema = z.object({
   description: z.string().trim().max(160, 'Gunakan maksimal 160 karakter untuk deskripsi.'),
 })
 
-const storedCustomRoleSchema = roleDetailsSchema.extend({ id: customRoleId })
-
-export function restoreRoleDefinitions(value: unknown): RoleDefinition[] {
-  const definitions = initialRoleDefinitions()
-  if (!Array.isArray(value)) return definitions
-
-  for (const item of value) {
-    const result = storedCustomRoleSchema.safeParse(item)
-    if (result.success && !definitions.some(role => role.id === result.data.id || role.name.toLowerCase() === result.data.name.toLowerCase())) {
-      definitions.push(result.data)
-    }
-  }
-  return definitions
-}
-
 export const accountAccessSchema = z.object({
   role: z.union([z.enum(systemRoleIds), customRoleId], { error: 'Pilih peran pengguna.' }),
   active: z.boolean(),
@@ -53,6 +38,3 @@ export const createAccountSchema = accountAccessSchema.extend({
   email: accountEmailSchema,
 })
 
-export class DuplicateAccountEmail extends Error {
-  constructor() { super('Email sudah digunakan oleh akun demo lain.') }
-}

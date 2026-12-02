@@ -1,5 +1,5 @@
 import { systemRoleIds } from './accounts'
-import type { CustomRole, Role, RoleDefinition, SystemRole } from './model'
+import type { CustomRole, Role, SystemRole } from './model'
 
 export const moduleIds = [
   'ringkasan', 'titik', 'log', 'statistik', 'pelanggaran', 'cari-plat', 'berulang', 'laporan',
@@ -41,34 +41,6 @@ export function allowedAccessLevels(module: ModuleId, role: Role): readonly Acce
 
 export function isModuleId(module: string): module is ModuleId {
   return moduleIds.some(id => id === module)
-}
-
-export function isAccessPolicy(value: unknown): value is AccessPolicy {
-  if (!value || typeof value !== 'object') return false
-  const candidate = value as AccessPolicy
-  return moduleIds.every(module => systemRoleIds.every(role => allowedAccessLevels(module, role).includes(candidate[module]?.[role])))
-}
-
-export function restoreAccessPolicy(value: unknown, roles: readonly RoleDefinition[], legacy: boolean): AccessPolicy {
-  const policy = isAccessPolicy(value) ? value : initialAccessPolicy()
-  if (legacy) {
-    for (const role of ['Admin', 'HSE'] as const) {
-      if (policy.statistik[role] === 'read') policy.statistik[role] = 'write'
-    }
-  }
-  for (const module of moduleIds) {
-    const row = policy[module]
-    for (const id of Object.keys(row)) {
-      const role = roles.find(entry => entry.id === id)
-      if (!role || !allowedAccessLevels(module, role.id).includes(row[role.id] ?? 'none')) delete row[id as CustomRole]
-    }
-  }
-  return policy
-}
-
-export function isRolePermissions(values: RolePermissions, role: Role) {
-  return !!values && typeof values === 'object' && !Array.isArray(values) && Object.entries(values)
-    .every(([module, level]) => isModuleId(module) && allowedAccessLevels(module, role).includes(level))
 }
 
 type SessionRole = Role | null | undefined

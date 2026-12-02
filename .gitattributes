@@ -1,0 +1,2 @@
+# LF everywhere: deploy/activate.sh runs on the Linux server, and CRLF breaks shell scripts.
+* text=auto eol=lf

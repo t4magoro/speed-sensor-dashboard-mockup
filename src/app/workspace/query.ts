@@ -30,7 +30,7 @@ export function useWorkspaceLogout() {
   const client = useQueryClient()
   const router = useRouter()
   return async () => {
-    repository.logout()
+    await repository.logout()
     await client.cancelQueries({ queryKey: workspaceQueryKey })
     client.clear()
     await router.navigate({ to: '/login', replace: true })

@@ -1,5 +1,5 @@
 import type { Repository } from './contracts'
-import { demoRepository } from './demo/repository'
+import { apiRepository } from './api'
 
-export const repository: Repository = demoRepository
+export const repository: Repository = apiRepository
 export type { RepositoryCommand } from './contracts'
