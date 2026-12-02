@@ -1,8 +1,9 @@
 # Speed Monitoring · Arus Kendaraan
-
 Demo dashboard pemantauan kecepatan kendaraan untuk PT Great Giant Pineapple. Data dan perangkat disimulasikan di browser.
 
 Dibangun dengan React, TypeScript, TanStack, Tailwind CSS, dan shadcn/ui.
+
+![image info](./src/assets/evidence/dashboard.png)
 
 ## Jalankan demo
 
