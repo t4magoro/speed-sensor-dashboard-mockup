@@ -54,6 +54,18 @@ export function EvidenceView({ entry }: { entry: Violation }) {
     return <MissingPhoto title={evidenceLabels[entry.evidence]} description={entry.evidence === 'expired' ? 'Masa simpan foto telah terlewati.' : 'Metadata kejadian tersedia untuk ditinjau.'} />
   }
 
+  // A photo the pole's camera uploaded: shown as it is (the sample photos below are illustrations with a drawn plate).
+  if (entry.photoUrl) {
+    return <figure className="grid min-w-0 gap-2.5">
+      <img src={entry.photoUrl} alt={`Bukti foto kendaraan pada kasus ${entry.id}`} className="w-full rounded-md border border-border bg-muted" />
+      <figcaption className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+        <span>Foto kamera</span>
+        {entry.evidence === 'unreadable' && <Badge variant="outline" className="border-status-warning-border bg-status-warning text-status-warning-foreground">{evidenceLabels.unreadable}</Badge>}
+        <a href={entry.photoUrl} target="_blank" rel="noreferrer" className="underline underline-offset-2">Buka foto asli</a>
+      </figcaption>
+    </figure>
+  }
+
   const photo = evidencePhoto(entry)
   return <Dialog>
     <figure className="grid min-w-0 gap-2.5">

@@ -39,7 +39,7 @@ function photoTriggers(config: Pick<PointConfig, 'captureSpeed' | 'captureWrong'
 export function RulesEditor({ point, role, permissions, editing }: { point: Point; role: Role; permissions: AccessPolicy; editing: boolean }) {
   const admin = editing && isAdmin(role)
   const config = editing ? point.pending ?? point.config : point.config
-  const lanes = point.pack === 'Lanjutan' ? point.lanes : 0
+  const lanes = point.pack === 'Advanced' ? point.lanes : 0
   const [previewLane, setPreviewLane] = useState(0)
   const [lanesOpen, setLanesOpen] = useState(false)
   const [review, setReview] = useState<RulesDraft | null>(null)

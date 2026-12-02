@@ -49,7 +49,7 @@ export interface PointConfig {
 export interface Point {
   id: string
   name: string
-  pack: 'Standar' | 'Lanjutan'
+  pack: 'Standar' | 'Advanced'
   lanes: number
   online: boolean
   radar: RadarStatus
@@ -99,6 +99,7 @@ export interface Violation {
   evidence: Evidence
   photo?: string
   photoPlate?: string
+  photoUrl?: string // a photo the device uploaded; photo/photoPlate are the dashboard's sample illustrations
   plateUnreadable?: boolean
   audit: CaseHistoryEntry[]
 }

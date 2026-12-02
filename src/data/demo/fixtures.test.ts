@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { extendDemoCases, makeDemoData } from './fixtures'
+import { makeDemoData } from './fixtures'
 import { day } from '@/domain/model'
 
 describe('case demo fixtures', () => {
@@ -23,17 +23,4 @@ describe('case demo fixtures', () => {
     expect(data.cases.find(entry => entry.id === 'PLG-104')).toMatchObject({ originalPlate: 'ZZ 2014 HS', photoPlate: 'ZZ 2041 HS' })
   })
 
-  it('extends existing case data once without losing an entered correction', () => {
-    const data = makeDemoData()
-    data.cases = data.cases.slice(0, 11).map(entry => ({ ...entry, photo: undefined, photoPlate: undefined }))
-    data.records = data.records.filter(record => !record.id.startsWith('DET-C'))
-    const existing = data.cases.find(entry => entry.id === 'PLG-104')!
-    existing.verifiedPlate = 'ZZ 2041 HS'
-    existing.status = 'Ditandai'
-    extendDemoCases(data)
-    extendDemoCases(data)
-    expect(data.cases).toHaveLength(100)
-    expect(new Set(data.records.map(record => record.id)).size).toBe(data.records.length)
-    expect(existing).toMatchObject({ status: 'Ditandai', verifiedPlate: 'ZZ 2041 HS', photoPlate: 'ZZ 2041 HS' })
-  })
 })

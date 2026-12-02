@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRouter, RouterProvider } from '@tanstack/react-router'
 import { createRoot } from 'react-dom/client'
+import { restoreSession } from '@/data/api'
 import { routeTree } from './routeTree.gen'
 import { ThemeProvider } from './theme-provider'
 import './styles/index.css'
@@ -22,6 +23,7 @@ declare module '@tanstack/react-router' {
   interface Register { router: typeof router }
 }
 
+await restoreSession()
 createRoot(document.getElementById('root')!).render(
   <ThemeProvider><QueryClientProvider client={queryClient}><RouterProvider router={router} /></QueryClientProvider></ThemeProvider>,
 )

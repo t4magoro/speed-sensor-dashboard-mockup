@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { FieldDescription, FieldSet } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { NativeSelectOption } from '@/components/ui/native-select'
-import { createAccountSchema, DuplicateAccountEmail } from '@/domain/accounts'
+import { createAccountSchema } from '@/domain/accounts'
 import { demoPassword } from '@/data/demo/credentials'
 import type { Role, RoleDefinition, User } from '@/domain/model'
 import { cn } from '@/lib/utils'
@@ -35,11 +35,8 @@ export function AccountDialog({ account, current, roles, onClose, onSaved, resto
           : { type: 'create-account', ...value })
         onSaved(result.message)
       } catch (error) {
-        if (error instanceof DuplicateAccountEmail) {
-          setFailure({ message: error.message, field: 'email' })
-        } else {
-          setFailure({ message: errorMessage(error) })
-        }
+        const message = errorMessage(error) // the server's refusal; one about the email belongs next to that field
+        setFailure(/email/i.test(message) ? { message, field: 'email' } : { message })
       }
     },
   })

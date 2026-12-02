@@ -1,0 +1,88 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3" # same as the cPanel server
+      - run: composer install --no-interaction --no-progress
+      - run: cp .env.example .env && php artisan key:generate # CI has no .env (it's never in git)
+      - run: vendor/bin/pint --test
+      - run: php artisan test
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build # bundles into backend/public/app, then type-checks
+
+  # Only a push to main that passed both jobs reaches the server.
+  # To roll back: open an older green run in the Actions tab and press "Re-run jobs".
+  deploy:
+    needs: [backend, frontend]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    concurrency: deploy
+    env:
+      SITE_URL: https://speed-demo.uniguard.co.id
+      TARGET: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
+      PORT: ${{ secrets.DEPLOY_PORT }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Build (React app goes into backend/public/app)
+        run: |
+          npm ci && npm run build
+          (cd backend && composer install --no-dev --optimize-autoloader --no-interaction --no-progress)
+
+      - name: SSH key
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }} # pinned: we only talk to OUR server
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" | tr -d '\r' > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
+          ssh-keygen -y -f ~/.ssh/id_ed25519 > /dev/null || { echo "DEPLOY_KEY is not a valid private key" >&2; exit 1; }
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Upload and activate
+        run: |
+          tar czf - -C backend --exclude=./storage --exclude=./tests --exclude=./.env \
+              --exclude=./database/database.sqlite . \
+            | ssh -p "$PORT" "$TARGET" 'rm -rf ~/speed-demo/incoming && mkdir -p ~/speed-demo/incoming && tar xzf - -C ~/speed-demo/incoming'
+          ssh -p "$PORT" "$TARGET" sh -s -- "$GITHUB_SHA" < deploy/activate.sh
+
+      - name: Health check (API and page), roll back if the new version doesn't answer
+        run: |
+          for i in $(seq 1 12); do
+            curl -fsS "$SITE_URL/api/health" | grep -q "$GITHUB_SHA" \
+              && curl -fsS "$SITE_URL/" | grep -q 'id="root"' && exit 0
+            sleep 5
+          done
+          echo "New version is not healthy: rolling back to the previous one" >&2
+          ssh -p "$PORT" "$TARGET" 'set -e; cd ~/speed-demo; rm -rf failed; mv app failed; mv previous app; cd app && php artisan optimize'
+          exit 1
