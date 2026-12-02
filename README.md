@@ -51,6 +51,18 @@ docker compose run --rm node npm test
 docker compose run --rm node npm run build
 ```
 
+Tes browser (Playwright) memakai server Laravel dan database `e2e.sqlite` sendiri, tanpa simulator, jadi tidak mengubah data demo lokal:
+
+```sh
+docker compose run --rm e2e
+```
+
+Server tes tetap berjalan untuk putaran berikutnya; untuk menghentikannya:
+
+```sh
+docker compose --profile e2e rm -sf e2e-api
+```
+
 ## Akun demo
 
 Pilih akun di halaman masuk atau masukkan email di bawah. Semua akun demo memakai kata sandi `demo123`.

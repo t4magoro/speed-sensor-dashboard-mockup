@@ -22,7 +22,7 @@ Route::post('/device/passes', [DeviceController::class, 'passes']);
 Route::middleware('web')->group(function () {
     // Hands out a fresh XSRF-TOKEN cookie (error responses don't carry one); the login form calls it first.
     Route::get('/csrf-cookie', fn () => response()->noContent());
-    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
     Route::post('/logout', [AuthController::class, 'logout']);
 
     Route::middleware('auth')->group(function () {

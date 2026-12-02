@@ -1,11 +1,33 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
+
+// Every test starts from the seed: the "Kembalikan data awal" an Admin can press, sent straight to the API by one
+// Admin session kept for the whole run (a reset keeps the original Admin signed in).
+let admin: APIRequestContext
+
+async function xsrf(request: APIRequestContext) {
+  const cookie = (await request.storageState()).cookies.find(({ name }) => name === 'XSRF-TOKEN')
+  return { 'X-XSRF-TOKEN': decodeURIComponent(cookie?.value ?? '') }
+}
+
+test.beforeAll(async ({ playwright }, testInfo) => {
+  admin = await playwright.request.newContext({ baseURL: testInfo.project.use.baseURL })
+  await admin.get('/api/csrf-cookie')
+  expect((await admin.post('/api/login', { headers: await xsrf(admin), data: { email: 'admin@demo.local', password: 'demo123' } })).ok()).toBe(true)
+})
+
+test.beforeEach(async () => {
+  expect((await admin.post('/api/commands', { headers: await xsrf(admin), data: { type: 'reset' } })).ok()).toBe(true)
+})
+
+test.afterAll(() => admin.dispose())
 
 async function login(page: Page, role: 'Admin' | 'HSE' | 'Viewer', path = '/ringkasan') {
   await page.goto(path)
   await expect(page.getByRole('heading', { name: 'Masuk', exact: true })).toBeVisible()
   await page.getByRole('button', { name: new RegExp(`^${role} `) }).click()
   await page.getByRole('button', { name: 'Masuk', exact: true }).click()
+  await expect(page).not.toHaveURL(/\/login/) // signed in: the next goto keeps the session
 }
 
 test('login invalid, session restore, logout, and guarded direct URL', async ({ page }) => {
@@ -18,9 +40,9 @@ test('login invalid, session restore, logout, and guarded direct URL', async ({ 
   await expect(page.locator('[data-sonner-toast][data-type="error"]')).toHaveText('Gagal masuk')
   await page.getByRole('button', { name: /^Admin / }).click()
   await page.getByRole('button', { name: 'Masuk', exact: true }).click()
+  await expect(page.locator('[data-sonner-toast][data-type="success"]')).toHaveText('Berhasil masuk') // shown 2.4 s
   await expect(page).toHaveURL(/\/papan\?point=P02/)
   await expect(page.getByRole('heading', { name: 'Pratinjau papan' })).toBeVisible()
-  await expect(page.locator('[data-sonner-toast][data-type="success"]')).toHaveText('Berhasil masuk')
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Pratinjau papan' })).toBeVisible()
   await page.getByRole('button', { name: 'Keluar' }).click()
@@ -223,9 +245,9 @@ test('Admin adds a user on mobile and the new account signs in with its assigned
   await expect(page.getByRole('heading', { name: '403 · Akses ditolak' })).toBeVisible()
 })
 
-test('saved feature permissions update an open Viewer tab and allow read-only reports', async ({ page }) => {
+test('saved feature permissions update an open Viewer tab and allow read-only reports', async ({ page, browser }) => {
   await login(page, 'Admin', '/pengguna')
-  const viewer = await page.context().newPage()
+  const viewer = await (await browser.newContext()).newPage() // own cookies: a second sign-in would replace the Admin's session
   await login(viewer, 'Viewer', '/statistik')
   await expect(viewer.getByRole('heading', { name: 'Statistik', exact: true })).toBeVisible()
   await page.getByRole('combobox', { name: 'Statistik untuk Viewer', exact: true }).selectOption('none')
@@ -337,7 +359,7 @@ test('operational exports download real PDF files', async ({ page }) => {
   }
 })
 
-test('Admin creates, assigns, renames and deletes a custom role', async ({ page }) => {
+test('Admin creates, assigns, renames and deletes a custom role', async ({ page, browser }) => {
   await login(page, 'Admin', '/pengguna')
   await page.getByRole('button', { name: 'Tambah peran' }).click()
   const create = page.getByRole('dialog', { name: 'Tambah peran' })
@@ -352,7 +374,7 @@ test('Admin creates, assigns, renames and deletes a custom role', async ({ page 
   await account.getByRole('button', { name: 'Simpan akses' }).click()
   await expect(page.getByRole('button', { name: 'Hapus peran Petugas malam' })).toBeDisabled()
 
-  const staff = await page.context().newPage()
+  const staff = await (await browser.newContext()).newPage()
   await staff.goto('/login')
   await staff.getByLabel('Email', { exact: true }).fill('viewer@demo.local')
   await staff.locator('#password').fill('demo123')

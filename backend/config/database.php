@@ -41,7 +41,7 @@ return [
             'busy_timeout' => 10000, // the dashboard, the simulator and a device can write at the same moment
             'journal_mode' => null,
             'synchronous' => null,
-            'transaction_mode' => 'DEFERRED',
+            'transaction_mode' => 'IMMEDIATE', // take the write lock up front so busy_timeout waits instead of failing with "database is locked"
         ],
 
         'mysql' => [

@@ -15,6 +15,13 @@ let access = signedOut()
 // Passes and cases sent so far: each refresh asks only for what came in or changed after `cursor`.
 let cache: Pick<Delta, 'cursor' | 'records' | 'cases'> | undefined
 const listeners = new Set<() => void>()
+// Login and logout abort what the old session still has on its way: a late reply would sign the page back in
+// (and its cookies would replace the new session's, so the next login fails with 419).
+let inFlight = new AbortController()
+function newSession() {
+  inFlight.abort()
+  inFlight = new AbortController()
+}
 
 function xsrfToken() {
   const match = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/)
@@ -31,6 +38,7 @@ async function api<T>(path: string, body?: object): Promise<T> {
     method: body ? 'POST' : 'GET',
     headers: { Accept: 'application/json', 'X-XSRF-TOKEN': xsrfToken(), ...(body && { 'Content-Type': 'application/json' }) },
     body: body && JSON.stringify(body),
+    signal: inFlight.signal,
   })
   const data = await response.json().catch(() => ({}))
   if (response.status === 401 || response.status === 419) { // session ended: the workspace route sends us to /login
@@ -67,6 +75,7 @@ export const apiRepository: Repository = {
   accounts: () => seedAccounts.map(account => ({ ...account, roleName: account.role })),
 
   async login(email, password): Promise<User> {
+    newSession()
     await api('/csrf-cookie')
     const next = await api<WorkspaceAccess>('/login', { email, password })
     setAccess(next)
@@ -74,9 +83,10 @@ export const apiRepository: Repository = {
     return access.user!
   },
 
-  logout() {
-    void api('/logout', {}).catch(() => {})
+  async logout() {
+    newSession()
     setAccess(signedOut())
+    await api('/logout', {}).catch(() => {})
   },
 
   async snapshot() {

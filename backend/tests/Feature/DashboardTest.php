@@ -30,6 +30,15 @@ class DashboardTest extends TestCase
         $this->getJson('/api/me')->assertUnauthorized();
     }
 
+    public function test_login_attempts_are_limited_per_account_not_per_office(): void
+    {
+        foreach (range(1, 10) as $attempt) {
+            $this->postJson('/api/login', ['email' => 'viewer@demo.local', 'password' => 'salah'])->assertUnprocessable();
+        }
+        $this->postJson('/api/login', ['email' => ' Viewer@demo.local ', 'password' => 'demo123'])->assertTooManyRequests();
+        $this->postJson('/api/login', ['email' => 'hse@demo.local', 'password' => 'demo123'])->assertOk(); // same address
+    }
+
     public function test_the_snapshot_sends_only_what_changed_since_the_cursor(): void
     {
         $this->travel(5)->seconds(); // the seed was written a few seconds before the page opened
